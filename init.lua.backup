@@ -1,0 +1,165 @@
+-- ====================================================================
+-- 1. BOOTSTRAP LAZY.NVIM
+-- ====================================================================
+local lazypath = vim.fn.stdpath("data") .. "/lazy/lazy.nvim"
+if not (vim.uv or vim.loop).fs_stat(lazypath) then
+  local lazyrepo = "https://github.com/folke/lazy.nvim.git"
+  vim.fn.system({ "git", "clone", "--filter=blob:none", "--branch=stable", lazyrepo, lazypath })
+  end
+  vim.opt.rtp:prepend(lazypath)
+
+  -- ====================================================================
+  -- 2. BASIC EDITOR SETTINGS
+  -- ====================================================================
+  vim.g.mapleader = " "
+  vim.opt.number = true
+  vim.opt.relativenumber = true
+  vim.opt.shiftwidth = 2
+  vim.opt.tabstop = 2
+  vim.opt.expandtab = true
+  vim.opt.termguicolors = true
+
+  -- ====================================================================
+  -- 3. ALL PLUGINS CONFIGURATION
+  -- ====================================================================
+  require("lazy").setup({
+    -- Dark Theme
+    {
+      "folke/tokyonight.nvim",
+      lazy = false,
+      priority = 1000,
+      config = function()
+      vim.cmd([[colorscheme tokyonight-night]])
+      end,
+    },
+
+    -- Code Syntax Highlighting
+    {
+      "nvim-treesitter/nvim-treesitter",
+      build = ":TSUpdate",
+      event = { "BufReadPost", "BufNewFile" },
+      config = function()
+      local status, ts = pcall(require, "nvim-treesitter.configs")
+      if status then
+        ts.setup({
+          ensure_installed = { "java", "javascript", "typescript", "lua" },
+          highlight = { enable = true },
+        })
+        end
+        end,
+    },
+
+    -- Package Manager for Language Servers (LSPs)
+  {
+    "williamboman/mason.nvim",
+    lazy = false,
+    config = function()
+    require("mason").setup()
+    end,
+  },
+
+  -- Modern LSP Setup for Neovim v0.11+
+  {
+    "williamboman/mason-lspconfig.nvim",
+    dependencies = { "williamboman/mason.nvim" },
+    config = function()
+    require("mason-lspconfig").setup({
+      ensure_installed = { "ts_ls", "jdtls" },
+    })
+
+    -- Native Neovim 0.11 registration configurations
+    if vim.lsp.config then
+      vim.lsp.config["ts_ls"] = { cmd = { "typescript-language-server", "--stdio" } }
+      vim.lsp.config["jdtls"] = { cmd = { "jdtls" } }
+
+      -- Start them using the registered native config objects
+      vim.api.nvim_create_autocmd('FileType', {
+        pattern = { 'javascript', 'typescript', 'javascriptreact' },
+        callback = function()
+        vim.lsp.start(vim.lsp.config["ts_ls"])
+        end,
+      })
+      vim.api.nvim_create_autocmd('FileType', {
+        pattern = 'java',
+        callback = function()
+        vim.lsp.start(vim.lsp.config["jdtls"])
+        end,
+      })
+      end
+      end,
+  },
+
+  -- Ollama AI Integration
+  {
+    "milanglacier/minuet-ai.nvim",
+    dependencies = { "nvim-lua/plenary.nvim" },
+    config = function()
+    require('minuet').setup({
+      provider = 'openai_compatible',
+      provider_options = {
+        openai_compatible = {
+          end_point = "http://localhost:11434/v1/chat/completions",
+          model = "qwen2.5-coder:1.5b",
+          api_key = "TERM",
+          optional = { max_tokens = 256, top_p = 0.9 }
+        }
+      },
+      -- Let nvim-cmp completely manage the completion frontend UI maps natively
+      virtualtext = {
+        auto_trigger_ft = {},
+        keymap = {
+          accept = false,
+          accept_line = false,
+          dismiss = false,
+        },
+      },
+    })
+    end,
+  },
+
+  -- Code Completion Menu Popup Engine
+  {
+    "hrsh7th/nvim-cmp",
+    dependencies = { "hrsh7th/cmp-nvim-lsp", "hrsh7th/cmp-buffer" },
+    config = function()
+    local cmp = require("cmp")
+
+    cmp.setup({
+      -- Give the LLM ample time (2 seconds) to stream code suggestions into the menu list
+      performance = {
+        fetching_timeout = 2000,
+      },
+      mapping = cmp.mapping.preset.insert({
+        ['<C-Space>'] = cmp.mapping.complete(),
+
+                                          -- Enter key confirms whatever item is highlighted in the menu box
+                                          ['<CR>'] = cmp.mapping.confirm({ select = true }),
+
+                                          -- TAB cycles down the popup options smoothly
+                                          ['<Tab>'] = cmp.mapping(function(fallback)
+                                          if cmp.visible() then
+                                            cmp.select_next_item()
+                                            else
+                                              fallback()
+                                              end
+                                              end, { "i", "s" }),
+
+                                              -- Shift + TAB cycles backwards up the popup menu list
+                                              ['<S-Tab>'] = cmp.mapping(function(fallback)
+                                              if cmp.visible() then
+                                                cmp.select_prev_item()
+                                                else
+                                                  fallback()
+                                                  end
+                                                  end, { "i", "s" }),
+      }),
+      sources = cmp.config.sources({
+        { name = 'nvim_lsp' }, -- Native LSP syntax diagnostics
+        { name = 'minuet' },   -- Qwen Local AI engine suggestions
+      }, {
+        { name = 'buffer' },   -- Words found in current open file text
+      })
+    })
+    end,
+  },
+  })

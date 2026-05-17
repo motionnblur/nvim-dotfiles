@@ -1,0 +1,9 @@
+# Ignore local swap/undo files created during editing
+*.swp
+*.swo
+*~
+   
+# If you use a plugin manager like Lazy.nvim, you usually DO want to commit lazy-lock.json 
+# so your plugin versions stay synced, but you want to ignore actual downloaded plugin code.
+# (Lazy downloads plugins to ~/.local/share/nvim by default, so they are already safe,
+# but if you use a local vendor folder, add it here).
